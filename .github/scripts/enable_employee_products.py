@@ -40,4 +40,8 @@ replace_once('src/components/ProductModal.tsx',
              '    setError(null);\n\n    const cleanName = name.trim().slice(0, BLUEPRINT_LIMITS.NAME_MAX);',
              "    setError(null);\n    if (isEmployeeMode && editingProduct) {\n      setError('تعديل سلعة موجودة مسموح به للمدير فقط.');\n      return;\n    }\n\n    const cleanName = name.trim().slice(0, BLUEPRINT_LIMITS.NAME_MAX);")
 
+replace_once('src/components/LoginView.tsx',
+             '                  <span>الموظف: البيع ومبيعاته فقط</span>',
+             '                  <span>الموظف: البيع وإضافة السلع</span>')
+
 print('Employee product creation enabled; editing existing products is manager-only in the app.')
