@@ -6,6 +6,7 @@ on:
     branches:
       - main
       - fix/android-apk-build
+      - feature/employee-product-creation
 
 jobs:
   android:
