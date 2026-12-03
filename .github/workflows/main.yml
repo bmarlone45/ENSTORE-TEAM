@@ -6,6 +6,7 @@ on:
     branches:
       - main
       - fix/android-apk-build
+      - feature/employee-product-creation
 
 jobs:
   android:
@@ -29,6 +30,9 @@ jobs:
           rsync -a --exclude='.git/' --exclude='.github/' /tmp/enstore-original/ENSTORE-TEAM-Android/ ./
           test -f src/main.tsx
           echo "Recovered complete React source, components, images, and Capacitor config"
+
+      - name: Enable employee product creation while retaining manager-only edits
+        run: python3 .github/scripts/enable_employee_products.py
 
       - name: Set up Node
         uses: actions/setup-node@v4
