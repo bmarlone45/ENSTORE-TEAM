@@ -3,52 +3,101 @@ name: Build EN-STORE TEAM APK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches:
+      - main
+      - fix/android-apk-build
 
 jobs:
-  build:
+  android:
     runs-on: ubuntu-latest
-
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
+      - name: Checkout complete repository history
+        uses: actions/checkout@v4
         with:
-          node-version: 22
+          fetch-depth: 0
 
-      - uses: actions/setup-java@v4
+      - name: Restore the complete app from its original ZIP in Git history
+        shell: bash
+        run: |
+          set -euo pipefail
+          git cat-file blob e9cda542ebdfcce91b3bf795410dee6f0ceeb32f > /tmp/enstore-original.zip
+          mkdir -p /tmp/enstore-original
+          unzip -q /tmp/enstore-original.zip -d /tmp/enstore-original
+          test -f /tmp/enstore-original/ENSTORE-TEAM-Android/src/main.tsx
+          test -f /tmp/enstore-original/ENSTORE-TEAM-Android/src/components/PosView.tsx
+          test -f /tmp/enstore-original/ENSTORE-TEAM-Android/capacitor.config.ts
+          rsync -a --exclude='.git/' --exclude='.github/' /tmp/enstore-original/ENSTORE-TEAM-Android/ ./
+          test -f src/main.tsx
+          echo "Recovered complete React source, components, images, and Capacitor config"
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Set up Java for Android Gradle
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
 
-
-      - name: Install dependencies
+      - name: Install npm dependencies
         run: npm install --legacy-peer-deps
 
-      - name: Install Capacitor
-        run: npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 --legacy-peer-deps
-
-      - name: Build application
+      - name: Build React app for offline bundled assets
         run: npm run build
 
-      - name: Prepare Android
+      - name: Generate Capacitor JSON configuration to avoid TypeScript loader incompatibility
         run: |
-          if [ ! -f capacitor.config.ts ] && [ ! -f capacitor.config.json ]; then
-            npx cap init "EN-STORE TEAM" com.enstore.team --web-dir dist
-          fi
-          if [ ! -d android ]; then
-            npx cap add android
-          fi
+          rm -f capacitor.config.ts
+          cat > capacitor.config.json <<'JSON'
+          {
+            "appId": "com.enstore.team",
+            "appName": "EN-STORE TEAM",
+            "webDir": "dist",
+            "bundledWebRuntime": false,
+            "android": { "allowMixedContent": false }
+          }
+          JSON
+
+      - name: Create the native Android app
+        run: |
+          npx cap add android
           npx cap sync android
 
-      - name: Build APK
+      - name: Enable camera for barcode scanning with valid manifest XML
         run: |
-          cd android
-          chmod +x gradlew
-          ./gradlew assembleDebug
+          python3 - <<'PY'
+          from pathlib import Path
+          from xml.etree import ElementTree as ET
 
-      - name: Upload APK
+          p = Path('android/app/src/main/AndroidManifest.xml')
+          android_ns = 'http://schemas.android.com/apk/res/android'
+          ET.register_namespace('android', android_ns)
+          name_key = '{' + android_ns + '}name'
+          required_key = '{' + android_ns + '}required'
+          tree = ET.parse(p)
+          root = tree.getroot()
+          if root.tag != 'manifest':
+              raise RuntimeError('Unexpected root in AndroidManifest.xml')
+          insert_at = next((i for i, child in enumerate(root) if child.tag == 'application'), len(root))
+          if not any(node.get(name_key) == 'android.permission.CAMERA' for node in root.findall('uses-permission')):
+              root.insert(insert_at, ET.Element('uses-permission', {name_key: 'android.permission.CAMERA'}))
+              insert_at += 1
+          if not any(node.get(name_key) == 'android.hardware.camera' for node in root.findall('uses-feature')):
+              root.insert(insert_at, ET.Element('uses-feature', {name_key: 'android.hardware.camera', required_key: 'false'}))
+          tree.write(p, encoding='utf-8', xml_declaration=True)
+          PY
+
+      - name: Compile Android APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Upload standalone installable APK
         uses: actions/upload-artifact@v4
         with:
           name: EN-STORE-TEAM-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
