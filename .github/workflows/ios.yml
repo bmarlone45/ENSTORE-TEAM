@@ -1,0 +1,106 @@
+name: Build EN-STORE TEAM for iOS
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - feature/ios-capacitor-build
+
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - name: Checkout repository including original app archive
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Restore original complete React app
+        shell: bash
+        run: |
+          set -euo pipefail
+          git cat-file blob e9cda542ebdfcce91b3bf795410dee6f0ceeb32f > /tmp/enstore-original.zip
+          mkdir -p /tmp/enstore-original
+          unzip -q /tmp/enstore-original.zip -d /tmp/enstore-original
+          test -f /tmp/enstore-original/ENSTORE-TEAM-Android/src/main.tsx
+          rsync -a --exclude='.git/' --exclude='.github/' /tmp/enstore-original/ENSTORE-TEAM-Android/ ./
+          test -f src/components/PosView.tsx
+
+      - name: Apply the current employee inventory permissions
+        run: python3 .github/scripts/enable_employee_products.py
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Show Apple build tools
+        run: |
+          xcodebuild -version
+          pod --version
+
+      - name: Install web and iOS dependencies
+        run: |
+          npm install --legacy-peer-deps
+          npm install @capacitor/ios@7 --legacy-peer-deps --no-save
+
+      - name: Bundle web app
+        run: npm run build
+
+      - name: Write native Capacitor config without TypeScript loader
+        run: |
+          rm -f capacitor.config.ts
+          cat > capacitor.config.json <<'JSON'
+          {
+            "appId": "com.enstore.team",
+            "appName": "EN-STORE TEAM",
+            "webDir": "dist",
+            "bundledWebRuntime": false
+          }
+          JSON
+
+      - name: Generate iOS Xcode project
+        run: |
+          npx cap add ios
+          npx cap sync ios
+
+      - name: Explain barcode camera permission in iOS
+        run: |
+          python3 - <<'PY'
+          import plistlib
+          from pathlib import Path
+          p = Path("ios/App/App/Info.plist")
+          with p.open("rb") as f:
+              info = plistlib.load(f)
+          info["NSCameraUsageDescription"] = "يستخدم EN-STORE TEAM الكاميرا لمسح باركود المنتجات أثناء البيع."
+          with p.open("wb") as f:
+              plistlib.dump(info, f)
+          PY
+
+      - name: Compile unsigned iOS Simulator app (not an installable iPhone IPA)
+        run: |
+          xcodebuild \
+            -workspace ios/App/App.xcworkspace \
+            -scheme App \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath /tmp/enstore-ios-derived \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Prepare iOS simulator and signing-ready project archives
+        run: |
+          ditto -c -k --sequesterRsrc --keepParent /tmp/enstore-ios-derived/Build/Products/Debug-iphonesimulator/App.app EN-STORE-TEAM-iOS-Simulator.zip
+          zip -qry EN-STORE-TEAM-iOS-Xcode-Project.zip ios src public dist capacitor.config.json package.json package-lock.json firebase-applet-config.json vite.config.ts index.html
+
+      - name: Upload iOS build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: EN-STORE-TEAM-iOS-PROJECT
+          path: |
+            EN-STORE-TEAM-iOS-Xcode-Project.zip
+            EN-STORE-TEAM-iOS-Simulator.zip
+          if-no-files-found: error
