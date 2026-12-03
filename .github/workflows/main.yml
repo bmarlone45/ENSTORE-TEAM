@@ -72,8 +72,13 @@ jobs:
           p = Path('android/app/src/main/AndroidManifest.xml')
           s = p.read_text()
           if 'android.permission.CAMERA' not in s:
-              index = s.index('>')
-              s = s[:index+1] + '\n    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />' + s[index+1:]
+              import re
+              match = re.search(r'<manifest\\b[^>]*>', s)
+              if not match:
+                  raise RuntimeError('Android manifest root element missing')
+              permissions = ('\n    <uses-permission android:name="android.permission.CAMERA" />'
+                             '\n    <uses-feature android:name="android.hardware.camera" android:required="false" />')
+              s = s[:match.end()] + permissions + s[match.end():]
               p.write_text(s)
           PY
 
