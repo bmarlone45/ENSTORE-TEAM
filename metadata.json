@@ -1,0 +1,6 @@
+{
+  "name": "EN-STORE TEAM",
+  "description": "تطبيق متكامل لإدارة المنتجات والمخزون، البيع السريع بالباركود، تتبع المصاريف والمرتجعات، وحساب تقارير الأرباح الصافية اليومية والشهرية.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

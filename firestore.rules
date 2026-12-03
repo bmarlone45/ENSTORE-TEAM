@@ -1,0 +1,242 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Hardened Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isStoreDoc(storeId) {
+      return isSignedIn() && storeId == 'enstore_main';
+    }
+
+    // --- Validation Blueprints ---
+    function isValidEmployee(data) {
+      return data.keys().hasAll([
+          'storeId', 'name', 'codeHash', 'active', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'storeId', 'name', 'codeHash', 'active', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.storeId)
+        && data.storeId == 'enstore_main'
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.codeHash is string && data.codeHash.size() == 64 && data.codeHash.matches('^[a-f0-9]{64}$')
+        && data.active is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProduct(data) {
+      return data.keys().hasAll([
+          'storeId', 'name', 'barcode', 'category',
+          'costPrice', 'sellPrice', 'stock', 'minStock',
+          'imageUrl', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'storeId', 'name', 'barcode', 'category',
+          'costPrice', 'sellPrice', 'stock', 'minStock',
+          'imageUrl', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.storeId)
+        && data.storeId == 'enstore_main'
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.barcode is string && data.barcode.size() >= 1 && data.barcode.size() <= 64
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 60
+        && data.costPrice is number && data.costPrice >= 0 && data.costPrice <= 10000000
+        && data.sellPrice is number && data.sellPrice >= 0 && data.sellPrice <= 10000000
+        && data.stock is number && data.stock >= 0 && data.stock <= 10000000
+        && data.minStock is number && data.minStock >= 0 && data.minStock <= 1000000
+        && data.imageUrl is string && data.imageUrl.size() <= 200000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSale(data) {
+      return data.keys().hasAll([
+          'storeId', 'employeeId', 'employeeName',
+          'dateKey', 'monthKey', 'paymentMethod',
+          'items', 'totalItems', 'totalRevenue', 'totalCost',
+          'discount', 'grossProfit', 'note', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'storeId', 'employeeId', 'employeeName',
+          'dateKey', 'monthKey', 'paymentMethod',
+          'items', 'totalItems', 'totalRevenue', 'totalCost',
+          'discount', 'grossProfit', 'note', 'createdAt'
+        ])
+        && isValidId(data.storeId)
+        && data.storeId == 'enstore_main'
+        && isValidId(data.employeeId)
+        && data.employeeName is string && data.employeeName.size() >= 1 && data.employeeName.size() <= 120
+        && data.dateKey is string && data.dateKey.size() == 10 && data.dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.monthKey is string && data.monthKey.size() == 7 && data.monthKey.matches('^[0-9]{4}-[0-9]{2}$')
+        && data.paymentMethod in ['cash', 'card', 'transfer']
+        && data.items is list && data.items.size() >= 1 && data.items.size() <= 50
+        && data.items[0] is map
+        && data.totalItems is number && data.totalItems >= 1 && data.totalItems <= 100000
+        && data.totalRevenue is number && data.totalRevenue >= 0 && data.totalRevenue <= 100000000
+        && data.totalCost is number && data.totalCost >= 0 && data.totalCost <= 100000000
+        && data.discount is number && data.discount >= 0 && data.discount <= 100000000
+        && data.grossProfit is number && data.grossProfit >= -100000000 && data.grossProfit <= 100000000
+        && data.note is string && data.note.size() <= 300
+        && data.createdAt is timestamp;
+    }
+
+    function isValidReturnRecord(data) {
+      return data.keys().hasAll([
+          'storeId', 'productId', 'productName', 'quantity',
+          'refundAmount', 'unitCost', 'restock', 'reason',
+          'dateKey', 'monthKey', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'storeId', 'productId', 'productName', 'quantity',
+          'refundAmount', 'unitCost', 'restock', 'reason',
+          'dateKey', 'monthKey', 'createdAt'
+        ])
+        && isValidId(data.storeId)
+        && data.storeId == 'enstore_main'
+        && isValidId(data.productId)
+        && data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 120
+        && data.quantity is number && data.quantity >= 1 && data.quantity <= 100000
+        && data.refundAmount is number && data.refundAmount >= 0 && data.refundAmount <= 100000000
+        && data.unitCost is number && data.unitCost >= 0 && data.unitCost <= 10000000
+        && data.restock is bool
+        && data.reason is string && data.reason.size() <= 200
+        && data.dateKey is string && data.dateKey.size() == 10 && data.dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.monthKey is string && data.monthKey.size() == 7 && data.monthKey.matches('^[0-9]{4}-[0-9]{2}$')
+        && data.createdAt is timestamp;
+    }
+
+    function isValidExpense(data) {
+      return data.keys().hasAll([
+          'storeId', 'title', 'category', 'amount',
+          'dateKey', 'monthKey', 'note', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'storeId', 'title', 'category', 'amount',
+          'dateKey', 'monthKey', 'note', 'createdAt'
+        ])
+        && isValidId(data.storeId)
+        && data.storeId == 'enstore_main'
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 60
+        && data.amount is number && data.amount > 0 && data.amount <= 100000000
+        && data.dateKey is string && data.dateKey.size() == 10 && data.dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.monthKey is string && data.monthKey.size() == 7 && data.monthKey.matches('^[0-9]{4}-[0-9]{2}$')
+        && data.note is string && data.note.size() <= 300
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    match /employees/{employeeId} {
+      allow get: if isValidId(employeeId) && isStoreDoc(existing().storeId);
+      allow list: if isSignedIn() && resource.data.storeId == 'enstore_main';
+
+      allow create: if isSignedIn()
+        && isValidId(employeeId)
+        && isValidEmployee(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isValidId(employeeId)
+        && isValidEmployee(incoming())
+        && existing().storeId == 'enstore_main'
+        && incoming().storeId == existing().storeId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'codeHash', 'active', 'updatedAt']);
+
+      allow delete: if isValidId(employeeId) && isStoreDoc(existing().storeId);
+    }
+
+    match /products/{productId} {
+      allow get: if isValidId(productId) && isStoreDoc(existing().storeId);
+      allow list: if isSignedIn() && resource.data.storeId == 'enstore_main';
+
+      allow create: if isSignedIn()
+        && isValidId(productId)
+        && isValidProduct(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isValidId(productId)
+        && isValidProduct(incoming())
+        && existing().storeId == 'enstore_main'
+        && incoming().storeId == existing().storeId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['stock', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'barcode', 'category', 'costPrice', 'sellPrice',
+            'stock', 'minStock', 'imageUrl', 'updatedAt'
+          ])
+        );
+
+      allow delete: if isValidId(productId) && isStoreDoc(existing().storeId);
+    }
+
+    match /sales/{saleId} {
+      allow get: if isValidId(saleId) && isStoreDoc(existing().storeId);
+      allow list: if isSignedIn() && resource.data.storeId == 'enstore_main';
+
+      allow create: if isSignedIn()
+        && isValidId(saleId)
+        && isValidSale(incoming())
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+      allow delete: if isValidId(saleId) && isStoreDoc(existing().storeId);
+    }
+
+    match /returns/{returnId} {
+      allow get: if isValidId(returnId) && isStoreDoc(existing().storeId);
+      allow list: if isSignedIn() && resource.data.storeId == 'enstore_main';
+
+      allow create: if isSignedIn()
+        && isValidId(returnId)
+        && isValidReturnRecord(incoming())
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/products/$(incoming().productId))
+        && get(/databases/$(database)/documents/products/$(incoming().productId)).data.storeId == 'enstore_main';
+
+      allow update: if false;
+      allow delete: if isValidId(returnId) && isStoreDoc(existing().storeId);
+    }
+
+    match /expenses/{expenseId} {
+      allow get: if isValidId(expenseId) && isStoreDoc(existing().storeId);
+      allow list: if isSignedIn() && resource.data.storeId == 'enstore_main';
+
+      allow create: if isSignedIn()
+        && isValidId(expenseId)
+        && isValidExpense(incoming())
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+      allow delete: if isValidId(expenseId) && isStoreDoc(existing().storeId);
+    }
+  }
+}

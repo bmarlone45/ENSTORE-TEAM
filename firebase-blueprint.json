@@ -1,0 +1,357 @@
+{
+  "entities": {
+    "Employee": {
+      "title": "Employee",
+      "description": "Store employee account created by the manager with a hashed login passcode.",
+      "type": "object",
+      "properties": {
+        "storeId": {
+          "type": "string",
+          "description": "Store workspace identifier.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Employee display name.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "codeHash": {
+          "type": "string",
+          "description": "SHA-256 hex hash of the employee login passcode.",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether the employee account is enabled for sign-in."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "storeId",
+        "name",
+        "codeHash",
+        "active",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Retail product with purchase cost, selling price, stock count, low-stock threshold, barcode, and image.",
+      "type": "object",
+      "properties": {
+        "storeId": {
+          "type": "string",
+          "description": "Store workspace identifier.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Product display name.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "barcode": {
+          "type": "string",
+          "description": "Product barcode or SKU.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "category": {
+          "type": "string",
+          "description": "Product category.",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "costPrice": {
+          "type": "number",
+          "description": "Unit purchase cost price."
+        },
+        "sellPrice": {
+          "type": "number",
+          "description": "Unit retail selling price."
+        },
+        "stock": {
+          "type": "number",
+          "description": "Current available inventory quantity."
+        },
+        "minStock": {
+          "type": "number",
+          "description": "Minimum stock threshold that triggers low-stock alerts."
+        },
+        "imageUrl": {
+          "type": "string",
+          "description": "Compressed image data URL or local asset path.",
+          "maxLength": 200000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "storeId",
+        "name",
+        "barcode",
+        "category",
+        "costPrice",
+        "sellPrice",
+        "stock",
+        "minStock",
+        "imageUrl",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Sale": {
+      "title": "Sale",
+      "description": "Completed POS sale transaction attributed to the manager or employee who made it.",
+      "type": "object",
+      "properties": {
+        "storeId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "employeeId": {
+          "type": "string",
+          "description": "Identifier of the employee or 'manager' who completed the sale.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "employeeName": {
+          "type": "string",
+          "description": "Display name of the employee or manager.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "dateKey": {
+          "type": "string",
+          "description": "Business date YYYY-MM-DD.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "monthKey": {
+          "type": "string",
+          "description": "Business month YYYY-MM.",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^[0-9]{4}-[0-9]{2}$"
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["cash", "card", "transfer"]
+        },
+        "items": {
+          "type": "array",
+          "description": "Bounded list of sold line items (max 50)."
+        },
+        "totalItems": {
+          "type": "number"
+        },
+        "totalRevenue": {
+          "type": "number"
+        },
+        "totalCost": {
+          "type": "number"
+        },
+        "discount": {
+          "type": "number"
+        },
+        "grossProfit": {
+          "type": "number"
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "storeId",
+        "employeeId",
+        "employeeName",
+        "dateKey",
+        "monthKey",
+        "paymentMethod",
+        "items",
+        "totalItems",
+        "totalRevenue",
+        "totalCost",
+        "discount",
+        "grossProfit",
+        "note",
+        "createdAt"
+      ]
+    },
+    "ReturnRecord": {
+      "title": "ReturnRecord",
+      "description": "Returned merchandise record tracking refund amount, restock flag, and reason.",
+      "type": "object",
+      "properties": {
+        "storeId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "productId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "productName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "quantity": {
+          "type": "number"
+        },
+        "refundAmount": {
+          "type": "number"
+        },
+        "unitCost": {
+          "type": "number"
+        },
+        "restock": {
+          "type": "boolean"
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "dateKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "monthKey": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^[0-9]{4}-[0-9]{2}$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "storeId",
+        "productId",
+        "productName",
+        "quantity",
+        "refundAmount",
+        "unitCost",
+        "restock",
+        "reason",
+        "dateKey",
+        "monthKey",
+        "createdAt"
+      ]
+    },
+    "Expense": {
+      "title": "Expense",
+      "description": "Operating expense deducted in daily and monthly net profit reports.",
+      "type": "object",
+      "properties": {
+        "storeId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "amount": {
+          "type": "number"
+        },
+        "dateKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "monthKey": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^[0-9]{4}-[0-9]{2}$"
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "storeId",
+        "title",
+        "category",
+        "amount",
+        "dateKey",
+        "monthKey",
+        "note",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/employees/{employeeId}": {
+      "schema": { "$ref": "#/entities/Employee" },
+      "description": "Store employee accounts with hashed passcodes managed by the store manager."
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Store products with purchase/selling prices, inventory counts, low-stock threshold, barcode, and image."
+    },
+    "/sales/{saleId}": {
+      "schema": { "$ref": "#/entities/Sale" },
+      "description": "Completed POS sales attributed to an employee or manager."
+    },
+    "/returns/{returnId}": {
+      "schema": { "$ref": "#/entities/ReturnRecord" },
+      "description": "Customer returned merchandise linked to a product in the store."
+    },
+    "/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/Expense" },
+      "description": "Store operating expenses."
+    }
+  }
+}
