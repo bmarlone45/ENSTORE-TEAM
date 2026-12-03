@@ -33,7 +33,7 @@ jobs:
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '24'
 
       - name: Set up Java for Android Gradle
         uses: actions/setup-java@v4
@@ -46,6 +46,19 @@ jobs:
 
       - name: Build React app for offline bundled assets
         run: npm run build
+
+      - name: Generate Capacitor JSON configuration to avoid TypeScript loader incompatibility
+        run: |
+          rm -f capacitor.config.ts
+          cat > capacitor.config.json <<'JSON'
+          {
+            "appId": "com.enstore.team",
+            "appName": "EN-STORE TEAM",
+            "webDir": "dist",
+            "bundledWebRuntime": false,
+            "android": { "allowMixedContent": false }
+          }
+          JSON
 
       - name: Create the native Android app
         run: |
