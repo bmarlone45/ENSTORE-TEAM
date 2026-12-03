@@ -65,21 +65,28 @@ jobs:
           npx cap add android
           npx cap sync android
 
-      - name: Enable camera for barcode scanning
+      - name: Enable camera for barcode scanning with valid manifest XML
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          from xml.etree import ElementTree as ET
+
           p = Path('android/app/src/main/AndroidManifest.xml')
-          s = p.read_text()
-          if 'android.permission.CAMERA' not in s:
-              import re
-              match = re.search(r'<manifest\b[^>]*>', s)
-              if not match:
-                  raise RuntimeError('Android manifest root element missing')
-              permissions = ('\n    <uses-permission android:name="android.permission.CAMERA" />'
-                             '\n    <uses-feature android:name="android.hardware.camera" android:required="false" />')
-              s = s[:match.end()] + permissions + s[match.end():]
-              p.write_text(s)
+          android_ns = 'http://schemas.android.com/apk/res/android'
+          ET.register_namespace('android', android_ns)
+          name_key = '{' + android_ns + '}name'
+          required_key = '{' + android_ns + '}required'
+          tree = ET.parse(p)
+          root = tree.getroot()
+          if root.tag != 'manifest':
+              raise RuntimeError('Unexpected root in AndroidManifest.xml')
+          insert_at = next((i for i, child in enumerate(root) if child.tag == 'application'), len(root))
+          if not any(node.get(name_key) == 'android.permission.CAMERA' for node in root.findall('uses-permission')):
+              root.insert(insert_at, ET.Element('uses-permission', {name_key: 'android.permission.CAMERA'}))
+              insert_at += 1
+          if not any(node.get(name_key) == 'android.hardware.camera' for node in root.findall('uses-feature')):
+              root.insert(insert_at, ET.Element('uses-feature', {name_key: 'android.hardware.camera', required_key: 'false'}))
+          tree.write(p, encoding='utf-8', xml_declaration=True)
           PY
 
       - name: Compile Android APK
